@@ -269,11 +269,11 @@ const articles = manifest.posts
         enclosure: enclosure(items[0]),
       })
       // a stack is not a gallery: its own page shows the pictures one after another
-      // a single picture/video with a caption shows like a stack, the caption as its label
+      // a single picture/video shows like a stack too: labelled "<date>, <time>", or its caption
       const titled = !post.stack && caption ? ` data-caption="${caption}"` : ''
       // "link" in blog.json: shown and linked on the right of the label (main.js)
       const linked = post.link ? ` data-link="${escape(post.link)}"` : ''
-      return `        <article class="${post.stack || titled ? 'post stack' : 'post gallery single-item'}"${date}${titled}${linked}>
+      return `        <article class="post stack"${date}${titled}${linked}>
           <div class="slides">
             ${slides}
           </div>
