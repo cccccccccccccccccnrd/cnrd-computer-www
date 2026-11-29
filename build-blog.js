@@ -2,17 +2,20 @@
 //
 //   npm run blog
 //
-// What goes in the folder:
-//   picture or video (jpg, png, gif, webp, avif, mp4, webm, mov)  -> a post with that one item, no caption, /blog/<unix time>
-//   .txt file                                                      -> a text post, renamed to <unix time>.txt (blank lines separate paragraphs,
+// Every post is a folder in public/assets/blog/. What's in the folder decides the post:
+//   one picture or video (jpg, png, gif, webp, avif, mp4, webm, mov) -> a post with that one item, no caption, /blog/<unix time>
+//   only .txt file(s)                                                -> a text post (blank lines separate paragraphs,
 //                                                                     [text](https://…) for links), /blog/<unix time>
-//   folder                                                         -> a collection: its pictures/videos in filename order,
+//   several items                                                    -> a collection: its pictures/videos in filename order,
 //                                                                     plus any .txt in it as text, at /blog/<folder-name>.
 //                                                                     The feed shows only its cover picture.
 //                                                                     With "stack": true in blog.json a folder is
 //                                                                     instead one post showing all its pictures
 //                                                                     one after another (filename order), labelled
 //                                                                     "<date>, <time>  imgs", at /blog/<unix time>
+//
+// A loose picture, video or .txt dropped straight into public/assets/blog/ is moved into a new
+// folder named after its unix time (<time>/<file>) on the next build.
 //
 // It also writes the RSS feed public/rss.xml (https://cnrd.computer/rss.xml).
 //
@@ -44,9 +47,22 @@ const TEXT = /\.txt$/i
 
 const visible = (name) => !name.startsWith('.')
 
+const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true })
+
+// a folder's pictures/videos and .txt files, in filename order
+function inside(full) {
+  const names = fs.readdirSync(full).filter(visible).sort(byName)
+  return { media: names.filter((n) => IMAGE.test(n) || VIDEO.test(n)), texts: names.filter((n) => TEXT.test(n)) }
+}
+
 function kind(full) {
   const name = path.basename(full)
-  if (fs.statSync(full).isDirectory()) return 'collection'
+  if (fs.statSync(full).isDirectory()) {
+    const { media, texts } = inside(full)
+    if (!media.length) return texts.length ? 'text' : null // empty folder: no post
+    if (media.length === 1 && !texts.length) return VIDEO.test(media[0]) ? 'video' : 'image'
+    return 'collection'
+  }
   if (IMAGE.test(name)) return 'image'
   if (VIDEO.test(name)) return 'video'
   if (TEXT.test(name)) return 'text'
@@ -164,19 +180,21 @@ const fresh = present
   .filter((name) => !known.has(name))
   .map((name) => ({ name, at: added(path.join(FOLDER, name)) }))
   // same second (e.g. copied together): by name
-  .sort((a, b) => Math.floor(a.at / 1000) - Math.floor(b.at / 1000) || a.name.localeCompare(b.name, undefined, { numeric: true }))
+  .sort((a, b) => Math.floor(a.at / 1000) - Math.floor(b.at / 1000) || byName(a.name, b.name))
 const times = new Set(manifest.posts.map((p) => p.time))
 fresh.forEach(({ name, at }) => {
+  const loose = !fs.statSync(path.join(FOLDER, name)).isDirectory()
   let time = Math.floor(at / 1000)
-  while (times.has(time) || (TEXT.test(name) && name !== `${time}.txt` && fs.existsSync(path.join(FOLDER, `${time}.txt`)))) time += 1
+  while (times.has(time) || (loose && fs.existsSync(path.join(FOLDER, String(time))))) time += 1
   times.add(time)
-  // a new .txt is renamed to its timestamp: <time>.txt
-  let file = name
-  if (TEXT.test(name) && name !== `${time}.txt`) {
-    file = `${time}.txt`
-    fs.renameSync(path.join(FOLDER, name), path.join(FOLDER, file))
+  // a loose file moves into its own folder, named after its time: <time>/<file>
+  let folder = name
+  if (loose) {
+    folder = String(time)
+    fs.mkdirSync(path.join(FOLDER, folder))
+    fs.renameSync(path.join(FOLDER, name), path.join(FOLDER, folder, name))
   }
-  manifest.posts.push({ path: file, time })
+  manifest.posts.push({ path: folder, time })
 })
 
 fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n')
@@ -191,11 +209,15 @@ const articles = manifest.posts
   .map((post) => {
     const full = path.join(FOLDER, post.path)
     const type = kind(full)
+    const dir = fs.statSync(full).isDirectory()
+    const own = dir ? inside(full) : { media: [], texts: [] }
     const date = ` data-time="${post.time}" data-date="${escape(post.date || dayMonthYear(post.time))}"`
     const caption = post.caption ? escape(post.caption) : ''
 
     if (type === 'text') {
-      const source = fs.readFileSync(full, 'utf8')
+      const source = dir
+        ? own.texts.map((n) => fs.readFileSync(path.join(full, n), 'utf8')).join('\n\n')
+        : fs.readFileSync(full, 'utf8')
       const body = paragraphs(source).join('\n          ')
       feedItems.push({
         title: String(post.time), // text posts are titled with their unix time too
@@ -211,14 +233,8 @@ const articles = manifest.posts
     let text = []
     let id = ''
     if (type === 'collection') {
-      const names = fs
-        .readdirSync(full)
-        .filter(visible)
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-      items = names
-        .filter((n) => IMAGE.test(n) || VIDEO.test(n))
-        .map((n) => ({ src: url(post.path, n), type: VIDEO.test(n) ? 'video' : 'image' }))
-      text = names.filter((n) => TEXT.test(n)).flatMap((n) => paragraphs(fs.readFileSync(path.join(full, n), 'utf8')))
+      items = own.media.map((n) => ({ src: url(post.path, n), type: VIDEO.test(n) ? 'video' : 'image' }))
+      text = own.texts.flatMap((n) => paragraphs(fs.readFileSync(path.join(full, n), 'utf8')))
       if (!post.stack) {
         let s = slug(post.path) || 'collection'
         while (ids.has(s) || /^\d+$/.test(s)) s += '-'
@@ -226,7 +242,7 @@ const articles = manifest.posts
         id = ` id="${s}"`
       }
     } else {
-      items = [{ src: url(post.path), type }]
+      items = [{ src: dir ? url(post.path, own.media[0]) : url(post.path), type }]
     }
 
     const collection = type === 'collection' && !post.stack

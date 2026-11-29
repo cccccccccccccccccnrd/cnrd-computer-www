@@ -5,15 +5,25 @@
     <link>https://cnrd.computer/blog</link>
     <atom:link href="https://cnrd.computer/rss.xml" rel="self" type="application/rss+xml" />
     <description>pictures, galleries and notes from cnrd.computer</description>
-    <lastBuildDate>Fri, 20 Nov 2026 14:27:31 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 29 Nov 2026 12:17:30 GMT</lastBuildDate>
+    <item>
+      <title>1795954650</title>
+      <link>https://cnrd.computer/blog/1795954650</link>
+      <guid isPermaLink="true">https://cnrd.computer/blog/1795954650</guid>
+      <pubDate>Sun, 29 Nov 2026 12:17:30 GMT</pubDate>
+      <description><![CDATA[<p><img src="https://cnrd.computer/assets/blog/1795954650/black_tshirt_grid_with_function_white_line.png" /></p>]]></description>
+      <enclosure url="https://cnrd.computer/assets/blog/1795954650/black_tshirt_grid_with_function_white_line.png" length="1072607" type="image/png" />
+      <media:content url="https://cnrd.computer/assets/blog/1795954650/black_tshirt_grid_with_function_white_line.png" type="image/png" medium="image" fileSize="1072607" />
+      <media:thumbnail url="https://cnrd.computer/assets/blog/1795954650/black_tshirt_grid_with_function_white_line.png" />
+    </item>
     <item>
       <title>coming to u soon</title>
       <link>https://cnrd.computer/blog/1795184851</link>
       <guid isPermaLink="true">https://cnrd.computer/blog/1795184851</guid>
       <pubDate>Fri, 20 Nov 2026 14:27:31 GMT</pubDate>
-      <description><![CDATA[<p><video src="https://cnrd.computer/assets/blog/e2-spin-loop.mp4" controls></video></p>]]></description>
-      <enclosure url="https://cnrd.computer/assets/blog/e2-spin-loop.mp4" length="10051192" type="video/mp4" />
-      <media:content url="https://cnrd.computer/assets/blog/e2-spin-loop.mp4" type="video/mp4" medium="video" fileSize="10051192" />
+      <description><![CDATA[<p><video src="https://cnrd.computer/assets/blog/1795184851/e2-spin-loop.mp4" controls></video></p>]]></description>
+      <enclosure url="https://cnrd.computer/assets/blog/1795184851/e2-spin-loop.mp4" length="10051192" type="video/mp4" />
+      <media:content url="https://cnrd.computer/assets/blog/1795184851/e2-spin-loop.mp4" type="video/mp4" medium="video" fileSize="10051192" />
     </item>
     <item>
       <title>1736070946</title>
