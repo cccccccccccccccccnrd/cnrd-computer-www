@@ -280,11 +280,11 @@ const articles = manifest.posts
         </article>`
     }
     feedItems.push({
-      title: post.caption || `gallery, ${post.date || dayMonthYear(post.time)}`,
+      title: post.caption || `imgs, ${post.date || dayMonthYear(post.time)}`,
       link: `${SITE}/blog/${id.match(/"(.*)"/)[1]}`,
       permalink: true,
       time: post.time,
-      html: [mediaHtml(items[cover]), `<p>gallery, ${items.length} items</p>`, ...text].join('\n'),
+      html: [mediaHtml(items[cover]), `<p>imgs, ${items.length} items</p>`, ...text].join('\n'),
       enclosure: enclosure(items[cover]),
     })
     // caption and count on top in the feed (on the post's own page they sit at the bottom)

@@ -797,6 +797,11 @@ body.blog .left .down #rss-button {
   font-size: 0.666em;
 }
 
+/* a picture stack's label carries the gallery counter: keep the label's size */
+.post.gallery .label .count {
+  font-size: inherit;
+}
+
 /* /blog/<post>: only that post. Its items as a gallery filling the panel, one
    at a time, as large as fits; caption bottom left, counter bottom right */
 #blog.single .post:not(.active) {
@@ -855,7 +860,8 @@ body.blog .left .down #rss-button {
   display: none;
 }
 
-#blog.single .post.gallery.active .meta {
+#blog.single .post.gallery.active .meta,
+#blog.single .post.gallery.active .label {
   position: absolute;
   z-index: 1;
   left: 0.8em;

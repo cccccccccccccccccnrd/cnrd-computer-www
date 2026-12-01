@@ -64,7 +64,13 @@ posts.forEach((post) => {
     const type = single ? (post.querySelector('.slides > video') ? 'video' : 'img') : 'imgs'
     // with a link, the right side is that link, shown without https://
     const shown = (post.dataset.link || '').replace(/^https?:\/\//, '').replace(/\/$/, '')
-    const right = post.dataset.link ? `<a href="${post.dataset.link}" target="_blank">${shown}</a>` : `<span>${type}</span>`
+    // pictures only (no video): on its own page it opens as a gallery ("imgs" mode); the right
+    // side of the label then doubles as the gallery's counter (1/5)
+    const pictures = !post.querySelector('.slides > video')
+    if (pictures) post.classList.add('gallery')
+    const right = post.dataset.link
+      ? `<a href="${post.dataset.link}" target="_blank">${shown}</a>`
+      : `<span${pictures ? ` class="count" data-type="${type}"` : ''}>${type}</span>`
     post.insertAdjacentHTML('afterbegin', `<small class="label"><span>${post.dataset.caption || label}</span>${right}</small>`)
   }
 })
@@ -269,15 +275,14 @@ blog.addEventListener('click', (event) => {
 // as its cover; a click opens the post (a collection at picture 1). Own page: one item at a time filling the panel; a click
 // in the middle (--blog-width) zooms in (it follows the mouse), left/right of it
 // steps back/forward, so do the arrow keys
-// galleries (folders) and single pictures/videos: on their own page a slider
-// filling the panel. Stacks ("imgs") are not galleries: their page shows the
-// pictures one after another
+// galleries ("imgs": folders, and stacks or single posts with only pictures): on their own
+// page a slider filling the panel. Posts with a video show their items one after another
 const galleries = [].slice.call(document.querySelectorAll('.post.gallery')).map((post) => {
   const slides = post.querySelector('.slides')
   const items = [].slice.call(slides.children)
   // where the type/counter goes: a gallery's .count, a stack's label (right side)
   const count = post.querySelector('.count')
-  const type = post.classList.contains('collection') ? 'gallery' : ''
+  const type = post.classList.contains('collection') ? 'imgs' : (count && count.dataset.type) || ''
   let index = 0
   let start = 0
 
