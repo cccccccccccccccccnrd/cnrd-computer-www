@@ -709,6 +709,13 @@ if (!routeBlog() && project) {
   }
 }
 
+// keyboard goes to the opened project (e.g. space on otdirp): focus the iframe again once its page has loaded
+frame.addEventListener('load', () => {
+  if (!frame.getAttribute('src')) return
+  frame.focus()
+  frame.contentWindow.focus()
+})
+
 function open(element) {
   const url = element.getAttribute('data-url')
 
@@ -721,6 +728,7 @@ function open(element) {
   } else {
     right.style.display = 'block'
     frame.src = url
+    frame.focus()
     window.history.pushState({}, '', `/?project=${element.id}`)
   }
 
