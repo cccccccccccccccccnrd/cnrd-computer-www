@@ -11,6 +11,17 @@ app.use('/', express.static(path.join(__dirname, 'public')))
 // /blog and /blog/<post-id> are the main page in blog mode (main.js reads the path)
 app.get(['/blog', '/blog/:post'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')))
 
+// /<project-id> (e.g. /return) is the main page with that project open (main.js reads the path).
+// Only ids of projects listed in index.html (not commented out), plus old renamed ids; anything else 404s
+const fs = require('fs')
+const renamedProjects = ['synthetic-velocity']
+app.get('/:project', (req, res, next) => {
+  const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
+  const ids = [...html.matchAll(/<li\s+id="([^"]+)"\s+class="proj/g)].map((m) => m[1])
+  if (!ids.includes(req.params.project) && !renamedProjects.includes(req.params.project)) return next()
+  res.sendFile(path.join(__dirname, 'public', 'index.html'))
+})
+
 // local editing of text posts, only with BLOG_EDIT=1 (npm run dev). Never set
 // on the server: there every request arrives from nginx on localhost, so this
 // switch is what keeps the route off the live site

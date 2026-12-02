@@ -5,7 +5,10 @@ const c = document.querySelector('#c')
 const frame = document.querySelector('#frame')
 const right = document.querySelector('#right')
 const projs = [].slice.call(document.querySelectorAll('.proj'))
-const project = new URLSearchParams(window.location.search).get('project')
+// a project's link is /<project-id> (old links: /?project=<id>, still read)
+const projectPath = window.location.pathname.match(/^\/([^/]+)\/?$/)
+const project = (projectPath && projectPath[1] !== 'blog' && decodeURIComponent(projectPath[1])) ||
+  new URLSearchParams(window.location.search).get('project')
 const blogButton = document.querySelector('#blog-button')
 const rssButton = document.querySelector('#rss-button')
 
@@ -703,14 +706,16 @@ blog.addEventListener('load', () => scrollFeed(0), true)
 blog.addEventListener('loadedmetadata', () => scrollFeed(0), true)
 columns.addEventListener('loadedmetadata', () => scrollFeed(0), true)
 
-// old ?project= ids that were renamed, so shared links keep working
+// old project ids that were renamed, so shared links keep working
 const renamed = { 'synthetic-velocity': 'syn-vel' }
 
 if (!routeBlog() && project) {
   const element = document.getElementById(renamed[project] || project)
   if (element) {
     element.scrollIntoView()
-    open(element)
+    open(element, true)
+  } else {
+    window.history.replaceState({}, '', '/')
   }
 }
 
@@ -727,15 +732,17 @@ frame.addEventListener('load', () => {
   frame.contentWindow.focus()
 })
 
-function open(element) {
+// replace: rewrite the address instead of adding a history entry (opening from a link on page load)
+function open(element, replace) {
   const url = element.getAttribute('data-url')
+  const address = (to) => window.history[replace ? 'replaceState' : 'pushState']({}, '', to)
 
   if (document.body.classList.contains('blog')) setBlog(false)
 
   if (element.classList.contains('show') || url === null) {
     right.style.display = 'none'
     frame.src = ''
-    window.history.pushState({}, '', '/')
+    address('/')
   } else {
     right.style.display = 'block'
     const invert = element.hasAttribute('data-invert')
@@ -743,7 +750,7 @@ function open(element) {
     frame.dataset.invert = invert ? '1' : ''
     frame.src = url
     frame.focus()
-    window.history.pushState({}, '', `/?project=${element.id}`)
+    address(`/${element.id}`)
   }
 
   if (url) {
