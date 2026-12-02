@@ -268,9 +268,14 @@ iframe {
   overflow: hidden;
 }
 
-/* projects marked data-invert show their page inverted in the preview */
-body:has(.proj.show[data-invert]) #frame {
+/* projects marked data-invert show their page inverted in the preview (classes set in main.js
+   once the page has loaded; .loading hides the frame while the invert is about to change) */
+#frame.invert {
   filter: invert(1);
+}
+
+#frame.loading {
+  visibility: hidden;
 }
 
 .proj.show,

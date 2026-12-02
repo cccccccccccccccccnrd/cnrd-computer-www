@@ -714,9 +714,15 @@ if (!routeBlog() && project) {
   }
 }
 
-// keyboard goes to the opened project (e.g. space on otdirp): focus the iframe again once its page has loaded
+// keyboard goes to the opened project (e.g. space on otdirp): focus the iframe again once its page has loaded.
+// Projects with data-invert (Return) are inverted only once their page is in the frame; when the invert
+// changes between two projects the frame stays hidden until then (open()), so the old page never shows
+// the wrong way round
 frame.addEventListener('load', () => {
-  if (!frame.getAttribute('src')) return
+  const src = frame.getAttribute('src')
+  frame.classList.toggle('invert', Boolean(src) && frame.dataset.invert === '1')
+  frame.classList.remove('loading')
+  if (!src) return
   frame.focus()
   frame.contentWindow.focus()
 })
@@ -732,6 +738,9 @@ function open(element) {
     window.history.pushState({}, '', '/')
   } else {
     right.style.display = 'block'
+    const invert = element.hasAttribute('data-invert')
+    if (invert !== frame.classList.contains('invert')) frame.classList.add('loading')
+    frame.dataset.invert = invert ? '1' : ''
     frame.src = url
     frame.focus()
     window.history.pushState({}, '', `/?project=${element.id}`)
