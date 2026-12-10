@@ -60,15 +60,39 @@ console.log('WWW listening on http://localhost:2000')
 
 const wss = new WebSocket.Server({ port: 2001 })
 
-wss.broadcast = function broadcast(data) {
-  wss.clients.forEach(function each(client) {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(data)
-    }
-  })
-} 
+// /blog scroll sync: everyone on the feed scrolls together. nginx proxies
+// wss://cnrd.computer/ws/blog to ws://127.0.0.1:2001//blog (location /ws).
+// The position is { i, f }: the post at the top of the feed and how far
+// through it (0..1), so it lines up across screen sizes
+const blogClients = new Set()
+let blogPos = { i: 0, f: 0 }
 
-wss.on('connection', function connection(ws) {
+function joinBlog(ws) {
+  blogClients.add(ws)
+  ws.on('close', () => blogClients.delete(ws))
+  ws.send(JSON.stringify(blogPos))
+  ws.on('message', (raw) => {
+    if (raw.length > 100) return
+    let msg
+    try {
+      msg = JSON.parse(raw.toString())
+    } catch (e) {
+      return
+    }
+    const i = Math.floor(Number(msg && msg.i))
+    const f = Number(msg && msg.f)
+    if (!(i >= 0 && i < 100000) || !(f >= 0 && f <= 1)) return
+    blogPos = { i, f: Math.round(f * 10000) / 10000 }
+    const data = JSON.stringify(blogPos)
+    blogClients.forEach((client) => {
+      if (client !== ws && client.readyState === WebSocket.OPEN) client.send(data)
+    })
+  })
+}
+
+// everything else: the old shared-state relay
+wss.on('connection', function connection(ws, req) {
+  if (/^\/+blog\/?$/.test((req.url || '').split('?')[0])) return joinBlog(ws)
 
   ws.send(JSON.stringify(state))
 
@@ -82,9 +106,9 @@ wss.on('connection', function connection(ws) {
     }
 
     wss.clients.forEach(function each(client) {
-      if (client !== ws && client.readyState === WebSocket.OPEN) {
+      if (client !== ws && !blogClients.has(client) && client.readyState === WebSocket.OPEN) {
         client.send(data)
       }
     })
-  }) 
+  })
 })

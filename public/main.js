@@ -249,6 +249,7 @@ function routeBlog() {
   galleries.forEach((g) => g.reset())
   syncEditing()
   buildColumns()
+  if (path && !post && typeof joinSync === 'function') joinSync()
   return Boolean(path)
 }
 
@@ -705,6 +706,129 @@ columns.addEventListener('load', () => scrollFeed(0), true)
 blog.addEventListener('load', () => scrollFeed(0), true)
 blog.addEventListener('loadedmetadata', () => scrollFeed(0), true)
 columns.addEventListener('loadedmetadata', () => scrollFeed(0), true)
+
+// /blog scroll sync: everyone on the feed scrolls together (wss /ws/blog, see
+// index.js). The shared position is { i, f }: the post at the top of the feed
+// and how far through it, so it lines up across screen sizes. Remote moves
+// glide there; local scrolling wins for a moment after each input
+var sync = null
+var shared = null // last position from the server
+var glide = null // rAF id while gliding to a remote position
+var glideTo = 0
+var quietUntil = 0 // ignore remote moves until then (we are scrolling)
+var sendTimer = null
+
+function feedOpen() {
+  return document.body.classList.contains('blog') && !blog.classList.contains('single')
+}
+
+function postTops() {
+  const base = blog.getBoundingClientRect().top - blog.scrollTop
+  return posts.map((p) => p.getBoundingClientRect().top - base)
+}
+
+function anchorOf(top) {
+  const tops = postTops()
+  let i = 0
+  while (i + 1 < tops.length && tops[i + 1] <= top) i++
+  const end = i + 1 < tops.length ? tops[i + 1] : blog.scrollHeight
+  const f = end > tops[i] ? (top - tops[i]) / (end - tops[i]) : 0
+  return { i, f: Math.min(Math.max(f, 0), 1) }
+}
+
+function topOf(at) {
+  const tops = postTops()
+  const i = Math.min(at.i, tops.length - 1)
+  const end = i + 1 < tops.length ? tops[i + 1] : blog.scrollHeight
+  const max = Math.max(0, blog.scrollHeight - blog.clientHeight)
+  return Math.min(Math.max(tops[i] + at.f * (end - tops[i]), 0), max)
+}
+
+// put the feed at top: the wide view through pos, the narrow one natively
+function setTop(top) {
+  if (feedShown()) scrollFeed(top - pos)
+  else blog.scrollTop = top
+}
+
+function stopGlide() {
+  if (glide) cancelAnimationFrame(glide)
+  glide = null
+}
+
+function follow(now) {
+  if (!shared || !feedOpen() || Date.now() < quietUntil) return
+  glideTo = topOf(shared)
+  if (now) {
+    stopGlide()
+    return setTop(glideTo)
+  }
+  if (glide) return
+  const step = () => {
+    const from = feedShown() ? pos : blog.scrollTop
+    const left = glideTo - from
+    if (Math.abs(left) < 1) {
+      glide = null
+      return setTop(glideTo)
+    }
+    setTop(from + left * 0.25)
+    glide = requestAnimationFrame(step)
+  }
+  glide = requestAnimationFrame(step)
+}
+
+function send() {
+  sendTimer = null
+  if (!sync || sync.readyState !== WebSocket.OPEN || !feedOpen()) return
+  shared = anchorOf(blog.scrollTop)
+  sync.send(JSON.stringify(shared))
+}
+
+// our own input: stop following for a moment and tell the others
+function local() {
+  quietUntil = Date.now() + 400
+  stopGlide()
+  if (!sendTimer) sendTimer = setTimeout(send, 50)
+}
+
+// only input counts as ours (wheel, keys, touch, the scrollbar); scrolling
+// that follows it (momentum, the wide view's next frame) keeps it ours.
+// Everything else that moves #blog came from the others
+blog.addEventListener('scroll', () => Date.now() < quietUntil && local())
+right.addEventListener('wheel', () => feedOpen() && local(), { passive: true })
+document.addEventListener('keydown', (event) => {
+  if (feedOpen() && !event.target.isContentEditable && !/INPUT|TEXTAREA/.test(event.target.tagName)) local()
+})
+blog.addEventListener('touchstart', local, { passive: true })
+blog.addEventListener('touchmove', local, { passive: true })
+blog.addEventListener('pointerdown', local)
+blog.addEventListener('pointermove', (event) => event.buttons && local())
+// a picture loading moves everything below it: stay on the shared post
+blog.addEventListener('load', () => setTimeout(() => follow(true), Math.max(0, quietUntil - Date.now()) + 20), true)
+
+function joinSync() {
+  if (sync) return follow(true)
+  const url = window.location.port === '2000'
+    ? `ws://${window.location.hostname}:2001/blog` // npm run serve/dev
+    : `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws/blog`
+  sync = new WebSocket(url)
+  let first = true
+  sync.onmessage = (event) => {
+    try {
+      shared = JSON.parse(event.data)
+    } catch (e) {
+      return
+    }
+    follow(first) // jump on arrival, glide after that
+    first = false
+  }
+  let opened = false
+  sync.onopen = () => (opened = true)
+  sync.onclose = () => {
+    sync = null
+    // try again later (sooner if it had worked before)
+    setTimeout(() => feedOpen() && joinSync(), opened ? 1000 : 5000)
+  }
+}
 
 // old project ids that were renamed, so shared links keep working
 const renamed = { 'synthetic-velocity': 'syn-vel' }
