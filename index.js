@@ -6,12 +6,12 @@ let state = {}
 
 const app = express()
 
-// .asc (the public GPG key) as plain text, so browsers show it instead of downloading it
+// .asc (public GPG key) and .pub (public SSH key) as plain text, so browsers show them instead of downloading
 app.use(
   '/',
   express.static(path.join(__dirname, 'public'), {
     setHeaders: (res, file) => {
-      if (file.endsWith('.asc')) res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+      if (/\.(asc|pub)$/.test(file)) res.setHeader('Content-Type', 'text/plain; charset=utf-8')
     }
   })
 )
