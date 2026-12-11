@@ -6,7 +6,15 @@ let state = {}
 
 const app = express()
 
-app.use('/', express.static(path.join(__dirname, 'public')))
+// .asc (the public GPG key) as plain text, so browsers show it instead of downloading it
+app.use(
+  '/',
+  express.static(path.join(__dirname, 'public'), {
+    setHeaders: (res, file) => {
+      if (file.endsWith('.asc')) res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+    }
+  })
+)
 
 // /blog and /blog/<post-id> are the main page in blog mode (main.js reads the path)
 app.get(['/blog', '/blog/:post'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')))
