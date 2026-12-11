@@ -6,6 +6,9 @@ let state = {}
 
 const app = express()
 
+// PDFs moved from /works to /writings: keep old links working
+app.use('/works', (req, res) => res.redirect(301, '/writings' + req.url))
+
 // .asc (public GPG key) and .pub (public SSH key) as plain text, so browsers show them instead of downloading
 app.use(
   '/',
